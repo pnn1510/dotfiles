@@ -9,6 +9,8 @@ return {
       "java",
       "ninja",
       "rst",
+      "rust",
+      "ron",
       "bash",
       "html",
       "javascript",

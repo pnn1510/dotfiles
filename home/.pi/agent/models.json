@@ -1,0 +1,29 @@
+{
+  "providers": {
+    "ollama": {
+      "api": "openai-completions",
+      "apiKey": "ollama",
+      "baseUrl": "http://127.0.0.1:11434/v1",
+      "models": [
+        {
+          "_launch": true,
+          "id": "gemma4:31b-mlx",
+          "input": ["text"],
+          "reasoning": true
+        }
+      ]
+    },
+    "agentworks": {
+      "apiKey": "<your_api_key>",
+      "api": "openai-completions",
+      "baseUrl": "https://api.thoughtworks.polis.thoughtworks-labs.net/v1/inference",
+      "models": [
+        {
+          "id": "agentworks/glm-5-3",
+          "contextWindow": 262144,
+          "maxTokens": 32800
+        }
+      ]
+    }
+  }
+}

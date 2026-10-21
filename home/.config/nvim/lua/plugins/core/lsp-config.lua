@@ -66,6 +66,10 @@ return {
           },
         },
         servers = {
+          bacon_ls = {
+            enabled = diagnostics == "bacon-ls",
+          },
+          rust_analyzer = { enabled = false },
           ruff = {
             cmd_env = { RUFF_TRACE = "messages" },
             init_options = {

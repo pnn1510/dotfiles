@@ -10,32 +10,32 @@ return {
   -- or $OLLAMA_HOST). Uses the current CodeCompanion schema: `interactions`
   -- (formerly `strategies`) and `adapter = { name, model }`.
   {
-    "olimorris/codecompanion.nvim",
-    dependencies = { "nvim-lua/plenary.nvim", "nvim-treesitter/nvim-treesitter" },
-    cmd = { "CodeCompanion", "CodeCompanionChat", "CodeCompanionActions", "CodeCompanionCmd" },
-    keys = {
-      { "<leader>aa", "<cmd>CodeCompanionChat Toggle<cr>", mode = { "n", "v" }, desc = "AI Chat" },
-      { "<leader>ap", "<cmd>CodeCompanionActions<cr>", mode = { "n", "v" }, desc = "AI Actions" },
+    "supermaven-inc/supermaven-nvim",
+    "saghen/blink.compat",
+    event = "InsertEnter",
+    cmd = {
+      "SupermavenUseFree",
     },
-    opts = {
-      interactions = {
-        chat = { adapter = ollama },
-        inline = { adapter = ollama },
-        cmd = { adapter = ollama },
-      },
-    },
-    mcp = {
-      servers = {
-        -- The function is called once, only when the server is first needed.
-        ["context7"] = function()
-          return {
-            cmd = { "npx", "-y", "@upstash/context7-mcp" },
-            env = {
-              CONTEXT7_API_KEY = os.getenv("CONTEXT7_API_KEY"),
-            },
-          }
-        end,
-      },
-    },
+    opts = function()
+      require("supermaven-nvim.completion_preview").suggestion_group = "SupermavenSuggestion"
+      LazyVim.cmp.actions.ai_accept = function()
+        local suggestion = require("supermaven-nvim.completion_preview")
+        if suggestion.has_suggestion() then
+          LazyVim.create_undo()
+          vim.schedule(function()
+            suggestion.on_accept_suggestion()
+          end)
+          return true
+        end
+      end
+      local ret = {
+        keymaps = {
+          accept_suggestion = nil, -- handled by nvim-cmp / blink.cmp
+        },
+        disable_inline_completion = vim.g.ai_cmp,
+        ignore_filetypes = { "bigfile", "snacks_input", "snacks_notif" },
+      }
+      return ret
+    end,
   },
 }

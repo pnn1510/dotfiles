@@ -54,6 +54,7 @@
       "herdr"
       "gradle"
       "openspec"
+      "mermaid-cli"
     ];
     casks = [
       "nikitabobko/tap/aerospace"

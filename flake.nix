@@ -12,10 +12,10 @@
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
 
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
-    # catppuccin.url = "github:catppuccin/nix/release-26.05";
+    omp.url = "github:can1357/oh-my-pi";
   };
 
-  outputs = inputs@{ self, nix-darwin, nix-homebrew, home-manager, nixpkgs }:
+  outputs = inputs@{ self, nix-darwin, nix-homebrew, home-manager, nixpkgs, omp }:
     let
       # The one username line to change if this isn't your machine.
       # bootstrap.sh offers to rewrite this for you if your macOS username differs.
@@ -36,7 +36,7 @@
             home-manager.users.${user} = {
               imports = [
                 ./home.nix
-                # catppuccin.homeModules.catppuccin
+                omp.homeManagerModules.default
               ];
             };
           }

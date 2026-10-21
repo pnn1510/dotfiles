@@ -1,0 +1,9 @@
+providers:
+  agentworks:
+    api: openai-completions
+    apiKey: "your_api_key"
+    baseUrl: https://api.thoughtworks.polis.thoughtworks-labs.net/v1/inference
+    models:
+      - id: agentworks/glm-5-3
+        contextWindow: 262144
+        maxTokens: 32800

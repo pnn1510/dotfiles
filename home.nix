@@ -3,7 +3,6 @@
 let
   dotfiles = "${config.home.homeDirectory}/.dotfiles";
 in
-
 {
   home.username = user;
   home.homeDirectory = "/Users/${user}";
@@ -38,6 +37,7 @@ in
     peco 
     openjdk21 # java
     hurl
+    statix
   ];
   fonts.fontconfig.enable = true;
 
@@ -100,11 +100,6 @@ in
     ];
 
   };
-  # catppuccin.enable = true;
-  # catppuccin.starship = {
-  #   enable = true;
-  #   flavor = "mocha"; # Optional: Only define if you want to override the global flavor
-  # };
   programs.starship = {
     enable = true;
     enableZshIntegration = true; 
@@ -122,7 +117,16 @@ in
     };
   };
 
-
+  programs.omp = {
+    enable = true;
+    settings = {
+        startup.quiet = true;
+        symbolPreset = "nerd";
+        composer.shape = "pi";
+        theme.dark = "dark-catppuccin";
+        setupVersion = 2;
+      };
+  };
   # Edit-in-place: the real file stays in my repo, ~/.config just points at it.
   home.file.".config/nvim".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/nvim";
@@ -160,4 +164,8 @@ in
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.pi/agent/models.json";
   home.file.".pi/agent/settings.json".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.pi/agent/settings.json";
+
+  # Oh-my-pi configuration 
+  home.file.".omp/agent/models.yml".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/models.yml";
 }

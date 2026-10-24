@@ -13,6 +13,7 @@ return {
           "markdownlint-cli2",
         },
         go = { "golangcilint" },
+        nix = { "statix" },
       },
       linters = {
         ["markdownlint-cli2"] = {

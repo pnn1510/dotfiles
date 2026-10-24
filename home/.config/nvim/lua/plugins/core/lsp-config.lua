@@ -117,6 +117,24 @@ return {
           end,
         },
       }
+      vim.lsp.enable({
+        "ts_ls",
+        "eslint",
+        "zls",
+        "yamlls",
+        "tailwindcss",
+        "gopls",
+        "nil_ls",
+        "buf_ls",
+        "docker_compose_language_service",
+        "cobol_ls",
+        "svelte",
+        "pyright",
+        "bashls",
+        "asm_lsp",
+        "rust_analyzer",
+        "sourcekit",
+      })
 
       -- Enable Pyright and Ruff for Python buffers
       local python_servers = { "pyright", "ruff" }

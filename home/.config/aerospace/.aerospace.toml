@@ -1,3 +1,4 @@
+config-version = 2
 after-login-command = []
 after-startup-command = ['layout tiles']
 
@@ -12,7 +13,7 @@ default-root-container-layout = 'tiles'
 default-root-container-orientation = 'auto'
 
 on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
-on-focus-changed = 'move-mouse monitor-lazy-center' 
+on-focus-changed = 'move-mouse monitor-lazy-center'
 
 automatically-unhide-macos-hidden-apps = false
 
@@ -22,15 +23,15 @@ preset = 'qwerty'
 [gaps]
 inner.horizontal = 4
 inner.vertical = 5
-outer.left = [{monitor."Built-in Retina Display" = 15}, {monitor.secondary = 25}, {monitor."DELL S2722DC" = 25}, 3]
-outer.top = [{monitor."Built-in Retina Display" = 0}, {monitor.secondary = 25}, {monitor."DELL S2722DC" = 25}, 3]
-outer.bottom = [{monitor."Built-in Retina Display" = 20}, {monitor.secondary = 25}, {monitor."DELL S2722DC" = 25}, 3]
-outer.right = [{monitor."Built-in Retina Display" = 15}, {monitor.secondary = 25}, {monitor."DELL S2722DC" = 25}, 3]
+outer.left = 15
+outer.top = 10
+outer.bottom = 20
+outer.right = 15
 
 [mode.main.binding]
 
 alt-slash = 'layout tiles horizontal vertical'
-alt-comma = 'layout acoordion horizontal vertical'
+alt-comma = 'layout accordion horizontal vertical'
 
 alt-h = 'focus left'
 alt-j = 'focus down'
@@ -84,8 +85,8 @@ alt-shift-semicolon = 'mode service'
 
 [mode.service.binding]
 esc = ['reload-config', 'mode main']
-r = ['flatten-workspace-tree', 'mode main'] 
-f = ['layout floating tiling', 'mode main'] 
+r = ['flatten-workspace-tree', 'mode main']
+f = ['layout floating tiling', 'mode main']
 backspace = ['close-all-windows-but-current', 'mode main']
 
 
@@ -144,7 +145,7 @@ run = ['layout tiling', 'move-node-to-workspace B']
 
 #which work space is on which monitor
 [workspace-to-monitor-force-assignment]
-W = 1 
+W = 1
 C = 'secondary'
 D = 'main'
 S = 'main'

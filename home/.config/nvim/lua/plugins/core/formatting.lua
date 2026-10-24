@@ -12,6 +12,7 @@ return {
         python = { "ruff_fix", "ruff_format" },
         -- prettier if available, otherwise markdownlint-cli2 --fix
         markdown = { "prettier", "markdownlint-cli2", stop_after_first = true },
+        nix = { "alejandra" },
       })
 
       opts.formatters = vim.tbl_deep_extend("force", opts.formatters or {}, {

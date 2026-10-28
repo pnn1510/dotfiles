@@ -42,6 +42,7 @@ in {
       openjdk21 # java
       hurl
       statix
+      yaml-language-server
     ];
   };
   fonts.fontconfig.enable = true;
@@ -178,6 +179,12 @@ in {
   # Oh-my-pi configuration
   home.file.".omp/agent/models.yml".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/models.yml";
+  home.file.".omp/agent/config.yml".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/config.yml";
+  home.file.".omp/agent/skills".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/skills";
+  home.file.".omp/agent/RULES.md".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/RULES.md";
 
   # Universal agents skills
   home.file.".agents/skills".source =

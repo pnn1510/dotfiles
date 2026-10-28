@@ -1,0 +1,19 @@
+composer:
+  shape: pi
+setupVersion: 2
+startup:
+  quiet: true
+symbolPreset: nerd
+theme:
+  dark: dark-catppuccin
+goal:
+  enabled: false
+  statusInFooter: false
+commands:
+  enableClaudeProject: false
+  enableOpencodeUser: false
+  enableOpencodeProject: false
+task:
+  enableEffort: false
+  maxRuntimeMs: 900000
+  softRequestBudget: 90

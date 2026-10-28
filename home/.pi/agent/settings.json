@@ -13,9 +13,6 @@
   "collapseChangelog": true,
   "defaultModel": "agentworks/glm-5-3",
   "defaultProvider": "agentworks",
-  "packages": [
-    "npm:@ollama/pi-web-search",
-    "git:github.com/obra/superpowers"
-  ],
-  "lastChangelogVersion": "0.87.1"
+  "packages": [],
+  "lastChangelogVersion": "1.3.0"
 }

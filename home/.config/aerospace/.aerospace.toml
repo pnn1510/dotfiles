@@ -143,12 +143,12 @@ run = 'move-node-to-workspace S'
 if.app-id = "org.qutebrowser.qutebrowser"
 run = ['layout tiling', 'move-node-to-workspace B']
 
-#which work space is on which monitor
+# which work space is on which monitor
 [workspace-to-monitor-force-assignment]
-W = 1
-C = 'secondary'
-D = 'main'
-S = 'main'
+1 = 'main'
+2 = 'main'
+3 = 'main'
+4 = 'ExternalDisplayPattern'
 
 #join 
 # alt-shift-; for service mode

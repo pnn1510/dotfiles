@@ -1,0 +1,26 @@
+# ~/.omp/prereqs.yml (user layer)
+version: 1
+omp_plugins:             # omp plugin install <spec>
+  - "@upstash/context7-pi@0.1.3"
+  - "codegraph-omp@0.1.0"
+marketplaces:            # omp plugin marketplace add <source>
+  superpowers-marketplace: obra/superpowers-marketplace
+omp_marketplace_plugins: # omp plugin install name@marketplace
+  - superpowers@superpowers-marketplace
+skills:                  # dotfiles-carried directories, synced to
+  - backend-patterns    # ~/.omp/agent/skills/ (origin metadata: ECC;
+  - coding-standards    # no registry carries them, so the dotfiles
+  - frontend-patterns   # repo itself is the install source)
+mcp_servers:             # merged into ~/.omp/agent/mcp.json
+  chrome-devtools:
+    command: npx
+    args: ["-y", "chrome-devtools-mcp@latest"]
+  circle-ci:
+    command: npx
+    args: ["-y", "@circleci/mcp-server-circleci"]
+    env:
+      CIRCLECI_TOKEN: "${CIRCLECI_TOKEN}"   # name reference, never a value
+env:                     # name-only presence check
+  - CIRCLECI_TOKEN
+setup_components:        # omp setup <component>
+  - python

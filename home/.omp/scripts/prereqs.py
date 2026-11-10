@@ -371,8 +371,14 @@ def check_all(m: dict[str, Any], cwd: Path, home: Path) -> list[dict[str, Any]]:
             npm = {p.get("name"): p.get("version") for p in data.get("npm", []) if isinstance(p, dict)}
             mkt_names: set[str] = set()
             for p in data.get("marketplace", []):
-                if isinstance(p, dict) and p.get("name") and p.get("marketplace"):
-                    mkt_names.add(f"{p['name']}@{p['marketplace']}")
+                if isinstance(p, dict):
+                    # observed shape: {"id": "<name>@<marketplace>", ...};
+                    # accept a legacy name+marketplace pair as fallback
+                    pid = p.get("id")
+                    if pid:
+                        mkt_names.add(str(pid))
+                    elif p.get("name") and p.get("marketplace"):
+                        mkt_names.add(f"{p['name']}@{p['marketplace']}")
             plugin_state = {"npm": npm, "marketplace": mkt_names}
         except (json.JSONDecodeError, AttributeError) as exc:
             for spec in m["omp_plugins"]:
@@ -488,6 +494,10 @@ def install_item(
             raise ManifestError(f"unknown item id '{item_id}'")
         source = m["marketplaces"][name]
         code, out = _run(["omp", "plugin", "marketplace", "add", str(source)])
+        if code != 0 and "already exists" in (out or ""):
+            # omp errors on re-adding a registered marketplace; the wanted
+            # state (registered) already holds, so this is idempotent success
+            return True
         if code != 0:
             print(f"    install failed: {out}", file=sys.stderr)
             return False
@@ -804,6 +814,11 @@ def run_selftest() -> None:
     assert mk2["state"] == "missing", mk2
 
     # marketplace plugin classification
+    # (omp plugin list --json marketplace entries carry "id": "<name>@<marketplace>",
+    #  no separate name/marketplace keys)
+    mp3 = classify_marketplace_plugin("superpowers@superpowers-marketplace", {"superpowers@superpowers-marketplace"})
+    assert mp3["state"] == "satisfied", mp3
+
     mp = classify_marketplace_plugin("superpowers@superpowers-marketplace", {"superpowers@superpowers-marketplace"})
     assert mp["state"] == "satisfied", mp
     mp2 = classify_marketplace_plugin("superpowers@superpowers-marketplace", set())
@@ -891,4 +906,8 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except BrokenPipeError:
+        # downstream consumer (e.g. `| head`) closed the pipe early; exit 0
+        sys.exit(0)

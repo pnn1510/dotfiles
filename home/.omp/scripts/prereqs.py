@@ -244,6 +244,215 @@ def load_effective_manifest(cwd: Path, home: Path) -> dict[str, Any]:
     return merge_manifests(user, project)
 
 
+# ------------------------------------------------------------- classification
+
+import json
+import subprocess
+
+
+def _result(section: str, name: str, state: str, detail: str = "") -> dict[str, Any]:
+    return {"id": f"{section}:{name}", "section": section, "name": name, "state": state, "detail": detail}
+
+
+def _split_spec(spec: str) -> tuple[str, str | None]:
+    """'@scope/pkg@1.2.3' -> ('@scope/pkg', '1.2.3'); bare name -> (name, None)."""
+    if spec.startswith("@"):
+        rest = spec[1:]
+        if "@" in rest:
+            name, _, ver = rest.partition("@")
+            return "@" + name, ver or None
+        return spec, None
+    if "@" in spec:
+        name, _, ver = spec.partition("@")
+        return name, ver or None
+    return spec, None
+
+
+def classify_plugin(spec: str, installed_name: str | None, installed_version: str | None) -> dict[str, Any]:
+    name, pinned = _split_spec(spec)
+    if installed_name != name:
+        return _result("omp_plugins", spec, "missing", "not installed")
+    if pinned is not None and installed_version != pinned:
+        return _result("omp_plugins", spec, "mismatched", f"installed {installed_version}, pinned {pinned}")
+    return _result("omp_plugins", spec, "satisfied", f"installed {installed_version}")
+
+
+def classify_marketplace(name: str, registered: set[str]) -> dict[str, Any]:
+    state = "satisfied" if name in registered else "missing"
+    return _result("marketplaces", name, state, "registered" if state == "satisfied" else "not registered")
+
+
+def classify_marketplace_plugin(ref: str, installed: set[str]) -> dict[str, Any]:
+    state = "satisfied" if ref in installed else "missing"
+    return _result("omp_marketplace_plugins", ref, state, "installed" if state == "satisfied" else "not installed")
+
+
+def classify_skill(name: str, skill_md_exists: bool) -> dict[str, Any]:
+    state = "satisfied" if skill_md_exists else "missing"
+    return _result("skills", name, state, "SKILL.md present" if skill_md_exists else "SKILL.md absent")
+
+
+def _env_value(ref: str, environ: dict[str, str]) -> str | None:
+    """'${NAME}' -> environ['NAME'] (None if unset). Plain strings pass through."""
+    if ref.startswith("${") and ref.endswith("}"):
+        return environ.get(ref[2:-1])
+    return ref
+
+
+def classify_mcp_server(
+    name: str,
+    wanted: dict[str, Any],
+    stored_servers: dict[str, Any],
+    environ: dict[str, str],
+) -> dict[str, Any]:
+    stored = stored_servers.get(name)
+    if not isinstance(stored, dict):
+        return _result("mcp_servers", name, "missing", "not in mcp.json")
+    if stored.get("command") != wanted.get("command") or stored.get("args") != wanted.get("args"):
+        return _result("mcp_servers", name, "missing", "command/args differ")
+    wanted_env = wanted.get("env") or {}
+    stored_env = stored.get("env") or {}
+    for key, ref in wanted_env.items():
+        live = _env_value(str(ref), environ)
+        if live is None or str(stored_env.get(key)) != live:
+            return _result("mcp_servers", name, "missing", f"env {key} value differs (or unset)")
+    return _result("mcp_servers", name, "satisfied", "config matches")
+
+
+def classify_env(name: str, environ: dict[str, str]) -> dict[str, Any]:
+    val = environ.get(name)
+    state = "satisfied" if val else "missing"
+    return _result("env", name, state, "set" if val else "unset/empty")
+
+
+def classify_component(name: str, available: bool | None) -> dict[str, Any]:
+    if available is None:
+        return _result("setup_components", name, "missing", "omp setup --check failed")
+    return _result("setup_components", name, "satisfied" if available else "missing",
+                   "available" if available else "not available")
+
+
+def classify_cli(name: str, exit_code: int | None) -> dict[str, Any]:
+    if exit_code == 0:
+        return _result("clis", name, "satisfied", "check exit 0")
+    return _result("clis", name, "missing", f"check exit {exit_code}")
+
+
+def classify_omp_failure(item_id: str, error: str) -> dict[str, Any]:
+    section, _, name = item_id.partition(":")
+    return _result(section or "omp_plugins", name or item_id, "missing", error)
+
+
+def _run(argv: list[str], timeout: int = 30) -> tuple[int, str]:
+    """Run a command; returns (exit_code, combined_output). Never raises."""
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        return proc.returncode, (proc.stdout + proc.stderr).strip()
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return 1, f"command failed: {exc}"
+
+
+def check_all(m: dict[str, Any], cwd: Path, home: Path) -> list[dict[str, Any]]:
+    """Probe live state for every manifest item. Never raises; omp failures degrade to missing."""
+    results: list[dict[str, Any]] = []
+    env = dict(os.environ)
+
+    # npm + marketplace plugins in one omp call
+    plugin_state: dict[str, Any] = {}
+    code, out = _run(["omp", "plugin", "list", "--json"])
+    if code != 0:
+        for spec in m["omp_plugins"]:
+            results.append(classify_omp_failure(f"omp_plugins:{spec}", f"omp plugin list failed: {out or 'exit 1'}"))
+        for ref in m["omp_marketplace_plugins"]:
+            results.append(classify_omp_failure(f"omp_marketplace_plugins:{ref}", f"omp plugin list failed: {out or 'exit 1'}"))
+    else:
+        try:
+            data = json.loads(out)
+            npm = {p.get("name"): p.get("version") for p in data.get("npm", []) if isinstance(p, dict)}
+            mkt_names: set[str] = set()
+            for p in data.get("marketplace", []):
+                if isinstance(p, dict) and p.get("name") and p.get("marketplace"):
+                    mkt_names.add(f"{p['name']}@{p['marketplace']}")
+            plugin_state = {"npm": npm, "marketplace": mkt_names}
+        except (json.JSONDecodeError, AttributeError) as exc:
+            for spec in m["omp_plugins"]:
+                results.append(classify_omp_failure(f"omp_plugins:{spec}", f"omp plugin list unparsable: {exc}"))
+    if "npm" in plugin_state:
+        for spec in m["omp_plugins"]:
+            name, _ = _split_spec(spec)
+            results.append(classify_plugin(spec, name if name in plugin_state["npm"] else None,
+                                           plugin_state["npm"].get(name)))
+    if "marketplace" in plugin_state:
+        for ref in m["omp_marketplace_plugins"]:
+            results.append(classify_marketplace_plugin(ref, plugin_state["marketplace"]))
+
+    # marketplaces registry
+    mktp_path = home / ".omp" / "marketplaces.json"
+    registered: set[str] = set()
+    if mktp_path.exists():
+        try:
+            mk = json.loads(mktp_path.read_text())
+            registered = {mkp.get("name") for mkp in mk.get("marketplaces", []) if isinstance(mkp, dict)}
+        except (json.JSONDecodeError, OSError):
+            registered = set()
+    for name in m["marketplaces"]:
+        results.append(classify_marketplace(name, registered))
+
+    # skills
+    for name in m["skills"]:
+        results.append(classify_skill(name, (home / ".omp" / "agent" / "skills" / name / "SKILL.md").is_file()))
+
+    # mcp servers
+    mcp_path = home / ".omp" / "agent" / "mcp.json"
+    stored: dict[str, Any] = {}
+    if mcp_path.exists():
+        try:
+            stored = json.loads(mcp_path.read_text()).get("mcpServers", {})
+        except (json.JSONDecodeError, OSError):
+            stored = {}
+    for name, wanted in m["mcp_servers"].items():
+        results.append(classify_mcp_server(name, wanted, stored, env))
+
+    # env
+    for name in m["env"]:
+        results.append(classify_env(name, env))
+
+    # setup components
+    for name in m["setup_components"]:
+        code3, out3 = _run(["omp", "setup", name, "--check", "--json"])
+        available = None
+        if code3 == 0:
+            try:
+                available = bool(json.loads(out3).get("available"))
+            except json.JSONDecodeError:
+                available = None
+        results.append(classify_component(name, available))
+
+    # clis
+    for name, entry in m["clis"].items():
+        check_cmd = str(entry.get("check", "")).split()
+        code4, _out4 = _run(check_cmd)
+        results.append(classify_cli(name, code4))
+
+    return results
+
+
+def _summary(results: list[dict[str, Any]]) -> dict[str, int]:
+    s = {"satisfied": 0, "missing": 0, "mismatched": 0}
+    for r in results:
+        if r["state"] in s:
+            s[r["state"]] += 1
+    return s
+
+
+def _print_table(results: list[dict[str, Any]]) -> None:
+    width = max([len(r["id"]) for r in results] + [10])
+    for r in results:
+        print(f"{r['id']:<{width}}  {r['state']:<11}  {r['detail']}")
+    s = _summary(results)
+    print(f"\nsummary: {s['satisfied']} satisfied, {s['missing']} missing, {s['mismatched']} mismatched")
+
+
 # ---------------------------------------------------------------- selftest
 
 DESIGN_USER_LAYER = """\
@@ -338,11 +547,97 @@ def run_selftest() -> None:
     merged4 = merge_manifests(u4, p4)
     assert merged4["omp_plugins"] == ["pkg@1.0", "other", "third"], merged4
 
+    # ---- Task 2 classification fixtures (pure helpers, synthetic state) ----
+
+    # (a) plugin installed at a different version than the pin -> mismatched
+    r = classify_plugin("codegraph-omp@0.1.0", "codegraph-omp", "9.9.9")
+    assert r["state"] == "mismatched", r
+    assert "9.9.9" in r["detail"], r
+    # exact pin match -> satisfied
+    r2 = classify_plugin("codegraph-omp@0.1.0", "codegraph-omp", "0.1.0")
+    assert r2["state"] == "satisfied", r2
+    # unpinned spec -> satisfied on presence alone
+    r3 = classify_plugin("codegraph-omp", "codegraph-omp", "anything")
+    assert r3["state"] == "satisfied", r3
+
+    # (b) absent plugin -> missing (absent = probe found no entry: name None;
+    # a present entry always carries a version, so name+None is not a real state)
+    r4 = classify_plugin("codegraph-omp@0.1.0", None, None)
+    assert r4["state"] == "missing", r4
+
+    # (c) MCP env value differs from environment value -> missing
+    mcp_result = classify_mcp_server(
+        "circle-ci",
+        {"command": "npx", "args": ["-y", "@circleci/mcp-server-circleci"],
+         "env": {"CIRCLECI_TOKEN": "${CIRCLECI_TOKEN}"}},
+        {"circle-ci": {"command": "npx", "args": ["-y", "@circleci/mcp-server-circleci"],
+                       "env": {"CIRCLECI_TOKEN": "stale-value"}}},
+        {"CIRCLECI_TOKEN": "live-value"},
+    )
+    assert mcp_result["state"] == "missing", mcp_result
+    assert "CIRCLECI_TOKEN" in mcp_result["detail"], mcp_result
+    # equal values -> satisfied
+    mcp_ok = classify_mcp_server(
+        "circle-ci",
+        {"command": "npx", "args": ["-y", "@circleci/mcp-server-circleci"],
+         "env": {"CIRCLECI_TOKEN": "${CIRCLECI_TOKEN}"}},
+        {"circle-ci": {"command": "npx", "args": ["-y", "@circleci/mcp-server-circleci"],
+                       "env": {"CIRCLECI_TOKEN": "live-value"}}},
+        {"CIRCLECI_TOKEN": "live-value"},
+    )
+    assert mcp_ok["state"] == "satisfied", mcp_ok
+    # args differ -> missing
+    mcp_args = classify_mcp_server(
+        "chrome-devtools",
+        {"command": "npx", "args": ["-y", "chrome-devtools-mcp@latest"]},
+        {"chrome-devtools": {"command": "npx", "args": ["-y", "chrome-devtools-mcp@0.9.0"]}},
+        {},
+    )
+    assert mcp_args["state"] == "missing", mcp_args
+
+    # (d) stub omp failure -> missing with error detail, not a crash
+    err = classify_omp_failure("omp_plugins:some-pkg@1.0.0", "omp list failed: exit 1")
+    assert err["state"] == "missing", err
+    assert "exit 1" in err["detail"], err
+    assert err["id"] == "omp_plugins:some-pkg@1.0.0", err
+
+    # marketplace classification
+    mk = classify_marketplace("superpowers-marketplace", {"superpowers-marketplace", "other"})
+    assert mk["state"] == "satisfied", mk
+    mk2 = classify_marketplace("superpowers-marketplace", set())
+    assert mk2["state"] == "missing", mk2
+
+    # marketplace plugin classification
+    mp = classify_marketplace_plugin("superpowers@superpowers-marketplace", {"superpowers@superpowers-marketplace"})
+    assert mp["state"] == "satisfied", mp
+    mp2 = classify_marketplace_plugin("superpowers@superpowers-marketplace", set())
+    assert mp2["state"] == "missing", mp2
+
+    # env var classification
+    ev = classify_env("CIRCLECI_TOKEN", {"CIRCLECI_TOKEN": "x"})
+    assert ev["state"] == "satisfied", ev
+    ev2 = classify_env("CIRCLECI_TOKEN", {})
+    assert ev2["state"] == "missing", ev2
+    ev3 = classify_env("CIRCLECI_TOKEN", {"CIRCLECI_TOKEN": ""})
+    assert ev3["state"] == "missing", ev3
+
 
 def main(argv: list[str]) -> int:
     if "--selftest" in argv:
         run_selftest()
         print("selftest ok")
+        return 0
+    if "--check" in argv:
+        try:
+            manifest = load_effective_manifest(Path.cwd(), Path.home())
+        except ManifestError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        results = check_all(manifest, Path.cwd(), Path.home())
+        if "--json" in argv:
+            print(json.dumps({"results": results, "summary": _summary(results)}, indent=2))
+        else:
+            _print_table(results)
         return 0
     print("error: no mode selected (use --check, --selftest, ...)")
     return 2

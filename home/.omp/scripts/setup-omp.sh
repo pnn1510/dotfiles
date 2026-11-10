@@ -7,5 +7,5 @@ set -euo pipefail
 
 # OMP installs CLIs to ~/.local/bin; make checks see them even in minimal PATHs.
 export PATH="$HOME/.local/bin:$PATH"
-
-exec python3 "$(dirname "$0")/prereqs.py" "$@"
+SELF=$(readlink -f "$0" 2>/dev/null || echo "$0")
+exec python3 "$(dirname "$SELF")/prereqs.py" "$@"

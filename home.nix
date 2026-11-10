@@ -181,10 +181,20 @@ in {
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/models.yml";
   home.file.".omp/agent/config.yml".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/config.yml";
+  home.file.".omp/agent/mcp.json".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/mcp.json";
   home.file.".omp/agent/skills".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/skills";
   home.file.".omp/agent/RULES.md".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/RULES.md";
+  home.file.".omp/agent/extensions".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/extensions";
+  home.file.".omp/prereqs.yml".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/prereqs.yml";
+  home.file.".omp/scripts".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/scripts";
+  home.file.".local/bin/setup-omp".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/scripts/setup-omp.sh";
 
   # Universal agents skills
   home.file.".agents/skills".source =

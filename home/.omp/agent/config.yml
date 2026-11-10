@@ -17,3 +17,7 @@ task:
   enableEffort: false
   maxRuntimeMs: 900000
   softRequestBudget: 90
+dev:
+  autoqaConsent: granted
+browser:
+  enabled: true

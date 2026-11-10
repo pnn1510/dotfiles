@@ -147,3 +147,78 @@ Before marking work complete:
 - Use compound components pattern for complex UI with shared state
 - Extract custom hooks to share stateful logic across components
 - Use React.lazy and Suspense for code-splitting heavy components
+
+## Avoiding patterns
+
+### Content
+
+- Superficial -ing phrases (highlighting, ensuring, showcasing, fostering).
+  Delete them or back the claim with a real source.
+- Vague attributions (experts believe, industry reports suggest). Name the
+  source or drop the claim.
+
+### Language
+
+- AI vocabulary: additionally, crucial, delve, enduring, enhance, garner,
+  interplay, intricate, landscape (abstract), pivotal, showcase, tapestry,
+  testament, underscore, vibrant. Use plain words.
+- Fancy forms of "is": serves as, stands as, boasts, features. Say "is" or
+  "has".
+- "Not just X, but Y" framing. State the point directly.
+- Rule of three. Use the natural number of items, not a forced triple.
+- Synonym cycling (protagonist, main character, central figure, hero in one
+  paragraph). Pick one term and repeat it.
+- False ranges ("from X to Y" where X and Y share no scale). List the topics
+  instead.
+
+### Style
+
+- Em dashes. Avoid entirely, along with parentheses, en dashes, and hyphens used
+  as dashes. Use periods or commas.
+- Colon overuse mid-sentence, and colons that add nothing. Let the point stand
+  on its own.
+- Boldface overuse on every proper noun or acronym.
+- Inline-header lists where a bold label restates the line ("Performance:
+  Performance improved..."). Write prose instead.
+- Title case headings. Use sentence case.
+- Decorative emojis in headings and bullets.
+- Curly quotes. Use straight quotes.
+
+### Communication artifacts
+
+- Chatbot phrases ("I hope this helps!", "Let me know if...", "Of course!",
+  "Certainly!").
+- Sycophantic tone ("Great question!", "You're absolutely right!").
+
+### Filler
+
+- Filler phrases ("in order to", "due to the fact that", "it is important to
+  note that"). Shorten or delete.
+- Excessive hedging ("could potentially possibly be argued that it might"). Use
+  "may".
+- Generic conclusions ("The future looks bright."). State specific plans or
+  facts.
+
+### Jargon
+
+- Abstract metaphor nouns: substrate, wedge, vector, locus, vantage, nexus,
+  primitive, harness, surface ("API surface"), bedrock, scaffolding, modality,
+  paradigm, gold-plating, ratchet, evacuate (for moving code), endgame, north
+  star, flywheel. Pick the plainer concrete word.
+
+### Plain speech
+
+- Naming a feeling instead of a mechanism ("SQL you can read"). State what the
+  thing does, with a number or instruction if possible, and cut sentences that
+  could appear unchanged in another project's docs.
+- Dense sentences the reader must backtrack to parse. One idea per sentence.
+- Passive voice where the actor is known ("queries are validated" becomes "the
+  compiler validates queries").
+- Adverbs propping up weak verbs ("runs quickly", "significantly improves"). Use
+  a stronger verb or the measured number.
+- Fancy synonyms (utilize, leverage, facilitate, numerous, in the event that).
+  Prefer use, help, many, if.
+- Mannered prose: aphorisms, rhetorical fragments, personified code, figurative
+  verbs, stock framing phrases. Say what you mean. Over-compression: dropped
+  articles, verbless fragments, arrows, and abbreviations that force the reader
+  to decode. Write whole sentences.

@@ -15,12 +15,6 @@ mcp_servers:             # merged into ~/.omp/agent/mcp.json
   chrome-devtools:
     command: npx
     args: ["-y", "chrome-devtools-mcp@latest"]
-  circle-ci:
-    command: npx
-    args: ["-y", "@circleci/mcp-server-circleci"]
-    env:
-      CIRCLECI_TOKEN: "${CIRCLECI_TOKEN}"   # name reference, never a value
-env:                     # name-only presence check
-  - CIRCLECI_TOKEN
+env:                     # name-only presence check (currently none)
 setup_components:        # omp setup <component>
   - python

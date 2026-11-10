@@ -665,8 +665,11 @@ def run_install_loop(argv: list[str]) -> int:
 
 # ---------------------------------------------------------------- selftest
 
+# Parser sample manifest: covers every section shape including an
+# MCP env-name reference (the live v1 manifest declares only
+# chrome-devtools; circle-ci here is fixture data for the env path).
 DESIGN_USER_LAYER = """\
-# ~/.omp/prereqs.yml (user layer)
+# ~/.omp/prereqs.yml (sample user layer)
 version: 1
 omp_plugins:             # omp plugin install <spec>
   - "@upstash/context7-pi@0.1.3"
@@ -694,9 +697,8 @@ setup_components:        # omp setup <component>
   - python
 """
 
-
 def run_selftest() -> None:
-    # (a) design's user layer parses to the exact expected manifest
+    # (a) sample user layer parses to the exact expected manifest
     m = parse_manifest(DESIGN_USER_LAYER, "design-user.yml")
     assert m["version"] == 1, m
     assert m["omp_plugins"] == ["@upstash/context7-pi@0.1.3", "codegraph-omp@0.1.0"], m["omp_plugins"]

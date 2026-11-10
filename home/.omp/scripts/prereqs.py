@@ -453,6 +453,202 @@ def _print_table(results: list[dict[str, Any]]) -> None:
     print(f"\nsummary: {s['satisfied']} satisfied, {s['missing']} missing, {s['mismatched']} mismatched")
 
 
+# ---------------------------------------------------------------- install
+
+DOTFILES_DEFAULT = Path(__file__).resolve().parents[3]
+
+
+def install_item(
+    m: dict[str, Any],
+    item_id: str,
+    home: Path,
+    dotfiles: Path,
+    environ: dict[str, str] | None = None,
+) -> bool:
+    """Install one manifest item via its official method. True on success.
+
+    env items are not installable: returns False (caller reports, no failure count).
+    """
+    env_map = dict(os.environ) if environ is None else environ
+    section, _, name = item_id.partition(":")
+    if not name:
+        raise ManifestError(f"bad item id '{item_id}' (expected <section>:<name>)")
+
+    if section == "omp_plugins":
+        if name not in m.get("omp_plugins", []):
+            raise ManifestError(f"unknown item id '{item_id}'")
+        code, out = _run(["omp", "plugin", "install", name])
+        if code != 0:
+            print(f"    install failed: {out}", file=sys.stderr)
+            return False
+        return True
+
+    if section == "marketplaces":
+        if name not in m.get("marketplaces", {}):
+            raise ManifestError(f"unknown item id '{item_id}'")
+        source = m["marketplaces"][name]
+        code, out = _run(["omp", "plugin", "marketplace", "add", str(source)])
+        if code != 0:
+            print(f"    install failed: {out}", file=sys.stderr)
+            return False
+        return True
+
+    if section == "omp_marketplace_plugins":
+        if name not in m.get("omp_marketplace_plugins", []):
+            raise ManifestError(f"unknown item id '{item_id}'")
+        # ensure the marketplace source is registered first
+        mkt_name = name.partition("@")[2]
+        if mkt_name and mkt_name in m.get("marketplaces", {}):
+            mktp = home / ".omp" / "marketplaces.json"
+            registered = set()
+            if mktp.exists():
+                try:
+                    registered = {x.get("name") for x in json.loads(mktp.read_text()).get("marketplaces", [])}
+                except (json.JSONDecodeError, OSError):
+                    registered = set()
+            if mkt_name not in registered:
+                if not install_item(m, f"marketplaces:{mkt_name}", home, dotfiles, env_map):
+                    return False
+        code, out = _run(["omp", "plugin", "install", name])
+        if code != 0:
+            print(f"    install failed: {out}", file=sys.stderr)
+            return False
+        return True
+
+    if section == "skills":
+        if name not in m.get("skills", []):
+            raise ManifestError(f"unknown item id '{item_id}'")
+        src = dotfiles / "home" / ".omp" / "agent" / "skills" / name
+        dst = home / ".omp" / "agent" / "skills" / name
+        if not src.is_dir():
+            print(f"    install failed: skill source not found: {src}", file=sys.stderr)
+            return False
+        dst.mkdir(parents=True, exist_ok=True)
+        code, out = _run(["rsync", "-a", str(src) + "/", str(dst) + "/"])
+        if code != 0:
+            print(f"    install failed: {out}", file=sys.stderr)
+            return False
+        return True
+
+    if section == "mcp_servers":
+        if name not in m.get("mcp_servers", {}):
+            raise ManifestError(f"unknown item id '{item_id}'")
+        wanted = dict(m["mcp_servers"][name])
+        wanted_env = wanted.get("env") or {}
+        if wanted_env:
+            resolved = {}
+            for key, ref in wanted_env.items():
+                live = _env_value(str(ref), env_map)
+                if live is None:
+                    print(f"    install failed: env {ref} is not set; set it and re-run", file=sys.stderr)
+                    return False
+                resolved[key] = live
+            wanted["env"] = resolved
+        mcp_file = home / ".omp" / "agent" / "mcp.json"
+        data: dict[str, Any] = {}
+        if mcp_file.exists():
+            try:
+                data = json.loads(mcp_file.read_text())
+            except (json.JSONDecodeError, OSError) as exc:
+                print(f"    install failed: cannot read {mcp_file}: {exc}", file=sys.stderr)
+                return False
+        servers = data.get("mcpServers")
+        if not isinstance(servers, dict):
+            servers = {}
+        servers[name] = wanted  # preserves unrelated keys
+        data["mcpServers"] = servers
+        mcp_file.parent.mkdir(parents=True, exist_ok=True)
+        mcp_file.write_text(json.dumps(data, indent=2) + "\n")
+        return True
+
+    if section == "env":
+        return False  # not installable; caller reports "manual: set <NAME>"
+
+    if section == "setup_components":
+        if name not in m.get("setup_components", []):
+            raise ManifestError(f"unknown item id '{item_id}'")
+        code, out = _run(["omp", "setup", name])
+        if code != 0:
+            print(f"    install failed: {out}", file=sys.stderr)
+            return False
+        return True
+
+    if section == "clis":
+        if name not in m.get("clis", {}):
+            raise ManifestError(f"unknown item id '{item_id}'")
+        install_cmd = str(m["clis"][name].get("install_macos", "")).strip()
+        if not install_cmd:
+            print(f"    install failed: no install_macos declared for clis:{name}", file=sys.stderr)
+            return False
+        proc = subprocess.run(install_cmd, shell=True, capture_output=True, text=True, timeout=600)
+        if proc.returncode != 0:
+            print(f"    install failed: {(proc.stdout + proc.stderr).strip()}", file=sys.stderr)
+            return False
+        return True
+
+    raise ManifestError(f"unknown item id '{item_id}'")
+
+
+def run_install_loop(argv: list[str]) -> int:
+    """Bare/ --yes / --only install flow. Exit code = count of failed installs."""
+    try:
+        manifest = load_effective_manifest(Path.cwd(), Path.home())
+    except ManifestError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    results = check_all(manifest, Path.cwd(), Path.home())
+    _print_table(results)
+
+    only_ids: list[str] = []
+    if "--only" in argv:
+        i = argv.index("--only")
+        while i + 1 < len(argv) and not argv[i + 1].startswith("--"):
+            only_ids.append(argv[i + 1])
+            i += 1
+    valid_ids = {r["id"] for r in results}
+    for bad in only_ids:
+        if bad not in valid_ids:
+            print(f"error: unknown item id '{bad}'. valid ids:", file=sys.stderr)
+            for vid in sorted(valid_ids):
+                print(f"  {vid}", file=sys.stderr)
+            return 1
+
+    assume_yes = "--yes" in argv
+    failures = 0
+    acted = False
+    for r in results:
+        if r["state"] == "satisfied":
+            continue
+        if only_ids and r["id"] not in only_ids:
+            continue
+        acted = True
+        if r["section"] == "env":
+            print(f"\n{r['id']}: missing (manual: set {r['name']})")
+            continue
+        if not assume_yes:
+            try:
+                answer = input(f"\ninstall {r['id']}? [y/N] ").strip().lower()
+            except EOFError:
+                answer = "n"
+            if answer not in ("y", "yes"):
+                print(f"  skipped {r['id']}")
+                continue
+        print(f"  installing {r['id']} ...")
+        dotfiles = DOTFILES_DEFAULT
+        try:
+            ok = install_item(manifest, r["id"], Path.home(), dotfiles)
+        except ManifestError as exc:
+            print(f"    error: {exc}", file=sys.stderr)
+            ok = False
+        if not ok and r["section"] != "env":
+            failures += 1
+        elif ok:
+            print(f"  installed {r['id']}")
+    if not acted:
+        print("\nnothing to install")
+    return failures
+
+
 # ---------------------------------------------------------------- selftest
 
 DESIGN_USER_LAYER = """\
@@ -622,6 +818,57 @@ def run_selftest() -> None:
     assert ev3["state"] == "missing", ev3
 
 
+    # ---- Task 3 install fixtures (pure parts against scratch dirs) ----
+
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        tdp = Path(td)
+        agent = tdp / ".omp" / "agent"
+        agent.mkdir(parents=True)
+        # mcp merge: adds declared server, preserves unrelated keys, resolves env refs
+        mcp_file = agent / "mcp.json"
+        mcp_file.write_text(json.dumps({
+            "mcpServers": {
+                "unrelated": {"command": "keep", "args": ["me"]}
+            }
+        }))
+        m = {"version": 1, "mcp_servers": {"chrome-devtools": {"command": "npx", "args": ["-y", "x"]}}}
+        ok = install_item(m, "mcp_servers:chrome-devtools", tdp, tdp, environ={"X": "1"})
+        assert ok is True, "mcp install_item returned False"
+        data = json.loads(mcp_file.read_text())
+        assert data["mcpServers"]["unrelated"] == {"command": "keep", "args": ["me"]}, data
+        assert data["mcpServers"]["chrome-devtools"] == {"command": "npx", "args": ["-y", "x"]}, data
+
+        # mcp merge with env ref: resolves ${NAME} from environ into the stored file
+        mcp_file.write_text(json.dumps({"mcpServers": {}}))
+        m2 = {"version": 1, "mcp_servers": {"ci": {"command": "npx", "args": ["-y", "ci"], "env": {"TOK": "${MYTOK}"}}}}
+        ok2 = install_item(m2, "mcp_servers:ci", tdp, tdp, environ={"MYTOK": "secret-value"})
+        assert ok2 is True
+        data2 = json.loads(mcp_file.read_text())
+        assert data2["mcpServers"]["ci"]["env"]["TOK"] == "secret-value", data2
+
+        # env section: not installable, returns False, no failure count
+        m3 = {"version": 1, "env": ["SOMEVAR"]}
+        ok3 = install_item(m3, "env:SOMEVAR", tdp, tdp, environ={})
+        assert ok3 is False, "env install should report False (not installable)"
+
+        # unknown item id: hard error
+        try:
+            install_item({"version": 1}, "bogus:x", tdp, tdp, environ={})
+        except ManifestError:
+            pass
+        else:
+            raise AssertionError("unknown item id did not raise")
+
+    # cli install uses install_macos command
+    with tempfile.TemporaryDirectory() as td2:
+        tdp2 = Path(td2)
+        m4 = {"version": 1, "clis": {"echoer": {"check": "true", "install_macos": "echo installed-ok"}}}
+        ok4 = install_item(m4, "clis:echoer", tdp2, tdp2, environ={})
+        assert ok4 is True, "cli install via install_macos failed"
+
+
 def main(argv: list[str]) -> int:
     if "--selftest" in argv:
         run_selftest()
@@ -639,8 +886,8 @@ def main(argv: list[str]) -> int:
         else:
             _print_table(results)
         return 0
-    print("error: no mode selected (use --check, --selftest, ...)")
-    return 2
+    # bare run / --yes / --only: check then (prompted) install
+    return run_install_loop(argv)
 
 
 if __name__ == "__main__":

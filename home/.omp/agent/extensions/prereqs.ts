@@ -89,18 +89,28 @@ export default function (pi: ExtensionAPI) {
 
             if (!sub || sub === "check") {
                 const list = await runCheck(pi, ctx);
-                if (!list) return; // runCheck already logged the failure
+                if (!list) {
+                    report(ctx, "prereqs check failed — see log");
+                    return;
+                }
                 report(ctx, fmtTable(list));
                 return;
             }
 
             if (sub === "install") {
                 const list = await runCheck(pi, ctx);
-                if (!list) return;
+                if (!list) {
+                    report(ctx, "prereqs check failed — see log");
+                    return;
+                }
                 const pending = list.results.filter(
                     (r) => r.state !== "satisfied" && r.section !== "env",
                 );
-                const todo = itemArg ? pending.filter((r) => r.id === itemArg) : pending;
+                // Accept the bare item name (spec scenario: "/prereqs install
+                // openspec") as well as the full section:name id.
+                const todo = itemArg
+                    ? pending.filter((r) => r.id === itemArg || r.name === itemArg)
+                    : pending;
                 if (itemArg && todo.length === 0) {
                     report(ctx, `no installable missing item '${itemArg}' (env: items are set manually)`);
                     return;
@@ -115,9 +125,11 @@ export default function (pi: ExtensionAPI) {
                             continue;
                         }
                     }
+                    // sh -c: single-quote the id; ids are manifest-derived and
+                    // must never be interpreted by the shell
                     const res = await pi.exec(
                         "/bin/sh",
-                        ["-lc", `${SETUP_OMP} --yes --only ${item.id}`],
+                        ["-lc", `${SETUP_OMP} --yes --only '${item.id.replace(/'/g, `'\\''`)}'`],
                         { cwd: ctx.cwd, timeout: 600_000 },
                     );
                     if (res.code === 0) {

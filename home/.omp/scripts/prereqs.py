@@ -345,6 +345,8 @@ def classify_omp_failure(item_id: str, error: str) -> dict[str, Any]:
 
 def _run(argv: list[str], timeout: int = 30) -> tuple[int, str]:
     """Run a command; returns (exit_code, combined_output). Never raises."""
+    if not argv or not argv[0]:
+        return 1, "empty command"
     try:
         proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
         return proc.returncode, (proc.stdout + proc.stderr).strip()
@@ -383,6 +385,8 @@ def check_all(m: dict[str, Any], cwd: Path, home: Path) -> list[dict[str, Any]]:
         except (json.JSONDecodeError, AttributeError) as exc:
             for spec in m["omp_plugins"]:
                 results.append(classify_omp_failure(f"omp_plugins:{spec}", f"omp plugin list unparsable: {exc}"))
+            for ref in m["omp_marketplace_plugins"]:
+                results.append(classify_omp_failure(f"omp_marketplace_plugins:{ref}", f"omp plugin list unparsable: {exc}"))
     if "npm" in plugin_state:
         for spec in m["omp_plugins"]:
             name, _ = _split_spec(spec)
@@ -882,6 +886,14 @@ def run_selftest() -> None:
         m4 = {"version": 1, "clis": {"echoer": {"check": "true", "install_macos": "echo installed-ok"}}}
         ok4 = install_item(m4, "clis:echoer", tdp2, tdp2, environ={})
         assert ok4 is True, "cli install via install_macos failed"
+
+    # ---- review-fix fixtures ----
+
+    # empty check command: _run returns (1, reason), no exception
+    code_e, out_e = _run([])
+    assert code_e == 1 and "empty" in out_e, (code_e, out_e)
+    code_e2, out_e2 = _run([""])
+    assert code_e2 == 1 and "empty" in out_e2, (code_e2, out_e2)
 
 
 def main(argv: list[str]) -> int:

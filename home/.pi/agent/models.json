@@ -14,7 +14,7 @@
       ]
     },
     "agentworks": {
-      "apiKey": "<your_api_key>",
+      "apiKey": "<your_api_key_here>",
       "api": "openai-completions",
       "baseUrl": "https://api.thoughtworks.polis.thoughtworks-labs.net/v1/inference",
       "models": [

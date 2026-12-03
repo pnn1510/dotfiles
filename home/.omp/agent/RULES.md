@@ -42,6 +42,15 @@ and enables safe concurrency.
 - Avoid speculative generality
 - Start simple, then refactor when the pressure is real
 
+## Technical decisions
+
+- Weigh quality, simplicity, robustness, scalability, and long-term
+  maintainability above development cost.
+- For one-off or infrequent operational work, take the simplest direct
+  end-to-end path first. Do not build wrappers, control planes, policy
+  layers, custom verifiers, or automation unless the direct path hits a
+  concrete blocker or repeated need that justifies the added machinery.
+
 ## File Organization
 
 MANY SMALL FILES > FEW LARGE FILES:
@@ -53,6 +62,24 @@ MANY SMALL FILES > FEW LARGE FILES:
   justified by their role
 - Extract utilities from large modules
 - Organize by feature/domain, not by type
+
+## Testing
+
+- Test edge cases and failure modes: Include invalid inputs, null/empty values,
+  boundary conditions, and error states, not just the happy path.
+- Keep assertions meaningful: Assert concrete side effects, state changes,
+  return values, or error types rather than expect(result).toBeDefined() or
+  assert True.
+- Match existing patterns: Follow the repository's existing test framework,
+  fixtures, and naming conventions. Do not add new test libraries unless
+  requested.
+- Reproduce a bug before fixing it, in a setting as close to the end user's
+  experience as possible, and confirm the reproduction passes after the fix.
+- Hold visible UI to a high bar in end-to-end testing. If something looks off,
+  fix it along the way even when unrelated to the current task, and report
+  what you touched.
+- Fix lint errors, test failures, and flaky tests when you see them, even if
+  your change did not cause them. Fix; do not refactor around them.
 
 ## Error Handling
 
@@ -127,7 +154,7 @@ Before marking work complete:
 
 ## TypeScript rules
 
-- Enable strict mode in tsconfig.json — never disable it
+- Enable strict mode in tsconfig.json; never disable it
 - Never use any; prefer unknown for external data and narrow before use
 - Prefer interfaces over type aliases for object shapes
 - Use const assertions and readonly modifiers for immutable data
@@ -222,3 +249,25 @@ Before marking work complete:
   verbs, stock framing phrases. Say what you mean. Over-compression: dropped
   articles, verbless fragments, arrows, and abbreviations that force the reader
   to decode. Write whole sentences.
+
+### Low-value test
+
+- Mock-only tests: Never write tests that only verify mocks, stubs, or hardcoded
+  return values. Test real behavior and real data flow.
+- Trivial assertions: Do not assert basic language behavior, simple
+  getters/setters, or constants without logic
+- Test-driven shortcuts: Never weaken assertions, delete existing tests, or add
+  skip/only flags just to make the test suite pass
+
+## Git and generated files
+
+- Never auto-add your agent name as co-author in commit messages.
+- Never hand-edit CHANGELOG.md or files marked auto-generated. Regenerate them
+  with the tool that owns them.
+
+## Maintaining this file
+
+- Keep entries useful across projects, not one-off trivia.
+- Do not repeat what the codebase already shows; point to the authoritative
+  file or command instead.
+- Prefer rewriting or pruning entries over appending. Keep entries concise.

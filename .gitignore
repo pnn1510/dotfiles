@@ -4,3 +4,9 @@ __pycache__/
 
 # live MCP config carries resolved env secrets; /prereqs install regenerates it
 home/.omp/agent/mcp.json
+
+# editor session state (vim :mksession)
+Session.vim
+
+# omp runtime lock file
+home/.omp/agent/config.yml.lock

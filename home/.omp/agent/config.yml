@@ -17,7 +17,16 @@ task:
   enableEffort: false
   maxRuntimeMs: 900000
   softRequestBudget: 90
+  disabledAgents:
+    []
 dev:
   autoqaConsent: granted
 browser:
   enabled: true
+defaultThinkingLevel: auto
+modelRoles:
+  default: agentworks/agentworks/glm-5-3
+  smol: agentworks/agentworks/glm-5-3-flash
+  slow: agentworks/agentworks/deepseek-v4-pro
+  plan: agentworks/agentworks/deepseek-v4-pro
+  vision: agentworks/agentworks/glm-5-3-flash

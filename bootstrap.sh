@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # Takes a fresh Mac from nothing to a built nix-darwin config.
+# If the Lix installer is blocked on this machine (MDM prohibiting /nix or
+# the daemon LaunchDaemon), run ./bootstrap-fallback.sh instead: it installs
+# the same tools via Homebrew and links the same dotfiles via GNU Stow.
 # Run this once. After it finishes, use ./rebuild.sh for every later change.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
-echo "==> Step 1: Determinate Nix"
+echo "==> Step 1: Lix (Nix-compatible package manager)"
 if command -v nix >/dev/null 2>&1; then
   echo "    nix already installed, skipping"
 else
-  curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix |
+  # Same installer lineage as the old Determinate one: --no-confirm works,
+  # flakes are enabled by default, and /nix/lix-installer uninstall reverts.
+  # nix-darwin's README currently recommends this installer.
+  curl -sSf -L https://install.lix.systems/lix |
     sh -s -- install --no-confirm
   # shellcheck disable=SC1091
   . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
@@ -58,6 +64,6 @@ NIX_BIN="$(command -v nix)"
 sudo "$NIX_BIN" run github:nix-darwin/nix-darwin/nix-darwin-26.05#darwin-rebuild -- \
   switch --flake ~/.dotfiles#mac
 # If this still fails with "nix: command not found", open a new terminal
-# (Determinate adds nix to new shells' PATH) and re-run ./bootstrap.sh.
+# (Lix adds nix to new shells' PATH) and re-run ./bootstrap.sh.
 
 echo "==> Done. Use ./rebuild.sh for future changes."

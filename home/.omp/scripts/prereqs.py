@@ -673,7 +673,6 @@ DESIGN_USER_LAYER = """\
 version: 1
 omp_plugins:             # omp plugin install <spec>
   - "@upstash/context7-pi@0.1.3"
-  - "codegraph-omp@0.1.0"
 marketplaces:            # omp plugin marketplace add <source>
   superpowers-marketplace: obra/superpowers-marketplace
 omp_marketplace_plugins: # omp plugin install name@marketplace
@@ -701,7 +700,7 @@ def run_selftest() -> None:
     # (a) sample user layer parses to the exact expected manifest
     m = parse_manifest(DESIGN_USER_LAYER, "design-user.yml")
     assert m["version"] == 1, m
-    assert m["omp_plugins"] == ["@upstash/context7-pi@0.1.3", "codegraph-omp@0.1.0"], m["omp_plugins"]
+    assert m["omp_plugins"] == ["@upstash/context7-pi@0.1.3"], m["omp_plugins"]
     assert m["marketplaces"] == {"superpowers-marketplace": "obra/superpowers-marketplace"}, m["marketplaces"]
     assert m["omp_marketplace_plugins"] == ["superpowers@superpowers-marketplace"], m["omp_marketplace_plugins"]
     assert m["skills"] == ["backend-patterns", "coding-standards", "frontend-patterns"], m["skills"]
@@ -762,19 +761,19 @@ def run_selftest() -> None:
     # ---- Task 2 classification fixtures (pure helpers, synthetic state) ----
 
     # (a) plugin installed at a different version than the pin -> mismatched
-    r = classify_plugin("codegraph-omp@0.1.0", "codegraph-omp", "9.9.9")
+    r = classify_plugin("example-pkg@0.1.0", "example-pkg", "9.9.9")
     assert r["state"] == "mismatched", r
     assert "9.9.9" in r["detail"], r
     # exact pin match -> satisfied
-    r2 = classify_plugin("codegraph-omp@0.1.0", "codegraph-omp", "0.1.0")
+    r2 = classify_plugin("example-pkg@0.1.0", "example-pkg", "0.1.0")
     assert r2["state"] == "satisfied", r2
     # unpinned spec -> satisfied on presence alone
-    r3 = classify_plugin("codegraph-omp", "codegraph-omp", "anything")
+    r3 = classify_plugin("example-pkg", "example-pkg", "anything")
     assert r3["state"] == "satisfied", r3
 
     # (b) absent plugin -> missing (absent = probe found no entry: name None;
     # a present entry always carries a version, so name+None is not a real state)
-    r4 = classify_plugin("codegraph-omp@0.1.0", None, None)
+    r4 = classify_plugin("example-pkg@0.1.0", None, None)
     assert r4["state"] == "missing", r4
 
     # (c) MCP env value differs from environment value -> missing
